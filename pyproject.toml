@@ -1,0 +1,9 @@
+[project]
+name = "muse-save-video"
+description = "Muse Save Video: save any video or image batch to any folder, in your choice of format."
+version = "1.0.0"
+dependencies = []
+
+[tool.comfy]
+PublisherId = "musecollective"
+DisplayName = "Muse Save Video"
