@@ -1,10 +1,3 @@
-"""[2026-11-27] Muse Save Video + Muse Save Image - standalone save nodes. Muse Save Video (Andy: "that should have been a standalone node... it's a save
-node"). Saves any VIDEO, or an IMAGE batch (+ AUDIO), to any folder, in your choice of format, never overwriting, with the
-workflow kept inside MP4/MOV files. Needs no Director: when the video comes from Muse Director 2.1 / H3 Studio it also
-knows the project, take, seed and kind for the file name (read from the video, nothing imported).
-Moved out of Muse-Director-2-1 / Muse-H3-Studio (first built there 2026-11-26). Old workflows that used
-MuseSaveVideoD21 / MuseSaveVideoH3S still open (hidden aliases, only when no Director package still has its own copy).
-"""
 import datetime
 import hashlib
 import json
@@ -24,11 +17,10 @@ KEY = "MuseSaveVideo"
 OLD_KEYS = ("MuseSaveVideoD21", "MuseSaveVideoH3S")
 ROUTE = "/muse_save_video"
 DEFAULT_SUBFOLDER = os.path.join("Muse Collective", "Saved videos")
-_SAVED_FOLDERS = set()   # folders this node saved into (the only ones "Open folder" may open)
-_VIEW_FILES = {}         # token -> saved file, for the node's player
+_SAVED_FOLDERS = set()
+_VIEW_FILES = {}
 
 
-# ---------------------------------------------------------------- formats + names (same as the Director's "Save a copy")
 FORMATS = {
     "MP4 (H.264)": {"ext": ".mp4", "video": ["-c:v", "libx264", "-preset", "slow", "-pix_fmt", "yuv420p"],
                     "audio": ["-c:a", "aac", "-b:a", "192k"], "crf": True, "meta": True},
@@ -49,7 +41,6 @@ TOKENS = ("project", "date", "time", "take", "seed", "counter")
 _BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 def file_stem(pattern, values, counter):
-    """The file name from the pattern. Unknown {tokens} stay as written; Windows-illegal characters become '-'."""
     now = datetime.datetime.now()
     table = {"project": values.get("project") or "Film", "date": now.strftime("%Y-%m-%d"), "time": now.strftime("%H-%M-%S"),
              "take": f"{int(values.get('take') or 1):03d}", "seed": str(values.get("seed", "")), "counter": f"{counter:03d}"}
@@ -59,7 +50,6 @@ def file_stem(pattern, values, counter):
 
 
 def target(folder, pattern, values, ext):
-    """A path that does not exist yet: {counter} counts up; without it, _002, _003... are added when the name is taken."""
     has_counter = "{counter}" in pattern.lower()
     for n in range(1, 100000):
         stem = file_stem(pattern, values, n)
@@ -76,7 +66,6 @@ def _escape(value):
 
 
 def metadata_file(path, prompt, extra_pnginfo):
-    """ffmetadata with the workflow + prompt, the keys ComfyUI reads back when the video is dropped on the canvas."""
     tags = {}
     workflow = (extra_pnginfo or {}).get("workflow") if isinstance(extra_pnginfo, dict) else None
     if workflow is not None:
@@ -107,7 +96,6 @@ def _ffmpeg():
         raise RuntimeError("Muse Save Video needs FFmpeg: add it to PATH (or pip install imageio-ffmpeg).")
 
 
-# ---------------------------------------------------------------- saving
 def _source_path(video):
     if video is None:
         return None
@@ -141,7 +129,6 @@ def _pipe_frames(proc, images):
 
 def save_video(video=None, images=None, audio=None, fps=24.0, folder="", name="", fmt=SAME, crf=14,
                workflow=True, prompt=None, extra_pnginfo=None):
-    """Save and return the path (a folder for PNG + WAV)."""
     ffmpeg = _ffmpeg()
     info = dict(getattr(video, "muse_info", None) or {})
     src = _source_path(video)
@@ -156,7 +143,7 @@ def save_video(video=None, images=None, audio=None, fps=24.0, folder="", name=""
     pattern = (str(name or "").strip() or DEFAULT["name"]).replace("{kind}", info.get("kind") or "video")
     values = {"project": info.get("project") or "Video", "take": info.get("take") or 1, "seed": info.get("seed", "")}
     if fmt == SAME and src is None:
-        fmt = "MP4 (H.264)"   # images have no source file to copy
+        fmt = "MP4 (H.264)"
     spec = None if fmt == SAME else FORMATS.get(fmt, FORMATS["MP4 (H.264)"])
     ext = (os.path.splitext(src)[1].lower() or ".mp4") if spec is None else spec["ext"]
     out = target(target_dir, pattern, values, ext)
@@ -296,17 +283,14 @@ class MuseSaveVideo:
 
 
 
-# ================================================================ Muse Save Image  [2026-11-27]
 IMAGE_KEY = "MuseSaveImage"
 IMAGE_SUBFOLDER = os.path.join("Muse Collective", "Saved images")
 IMAGE_FORMATS = ("PNG", "JPG", "WebP")
 IMAGE_TOKENS = "{name} {seed} {date} {time} {width} {height} {batch} {counter}"
-_THUMBS = 16   # pictures shown on the node (every picture is still saved)
+_THUMBS = 16
 
 
 def _find_seed(prompt, unique_id, max_nodes=12):
-    """The seed of the picture: walk back from this node's images input (Muse H3 Image Gen's request, or any node with
-    a seed / noise_seed number). '' when there is none."""
     prompt = prompt or {}
     try:
         start = (prompt.get(str(unique_id)) or {}).get("inputs", {}).get("images")
@@ -345,7 +329,6 @@ def image_stem(pattern, values, counter):
 
 
 def image_target(folder, pattern, values, ext):
-    """A file that doesn't exist yet: {counter} counts up; without it, _002, _003... are added when the name is taken."""
     has_counter = "{counter}" in pattern.lower()
     for n in range(1, 100000):
         stem = image_stem(pattern, values, n)
@@ -367,7 +350,6 @@ def _metadata_off():
 
 def save_images(images, folder="", name="", fmt="PNG", quality=95, workflow=True, name_text="", prompt=None,
                 extra_pnginfo=None, unique_id=None):
-    """Every picture in the batch -> its own file. Returns (paths, thumbs)."""
     import numpy as np
     from PIL import Image
     from PIL.PngImagePlugin import PngInfo
@@ -405,7 +387,7 @@ def save_images(images, folder="", name="", fmt="PNG", quality=95, workflow=True
             pic.save(partial, format="JPEG", quality=quality, subsampling=0 if quality >= 90 else 2)
         else:
             exif = pic.getexif()
-            if keep:   # ComfyUI's own WebP keys (drag the file onto ComfyUI to reopen the workflow)
+            if keep:
                 if prompt is not None:
                     exif[0x0110] = "prompt:{}".format(json.dumps(prompt))
                 tag = 0x010f
@@ -471,12 +453,10 @@ class MuseSaveImage:
 
 
 class MuseSaveVideoOldName(MuseSaveVideo):
-    """The names the node had inside the Director packages - kept so older workflows open. Hidden from search."""
     DEPRECATED = True
 
 
 def _browse(path=""):
-    """Folder picker: the drives, or the sub-folders of `path` (names only, no files)."""
     if not path:
         if os.name == "nt":
             import string
@@ -517,7 +497,6 @@ def register_routes():
 
     @routes.post(ROUTE + "/open")
     async def _open(request):
-        """Open folder - only a folder this node saved into, so a page can't open anything else."""
         try:
             body = await request.json()
             path = os.path.abspath(str(body.get("path") or ""))
@@ -536,7 +515,6 @@ def register_routes():
 
     @routes.get(ROUTE + "/view")
     async def _view(request):
-        """Play a file this node saved (only those - by token)."""
         path = _VIEW_FILES.get((request.query.get("token") or "").strip())
         if not path or not os.path.isfile(path):
             raise web.HTTPNotFound(text="That video is no longer available.")
@@ -551,7 +529,6 @@ def register_routes():
 
 
 def mappings():
-    """The node, + the old names unless a Director package still has its own copy (then that copy keeps them)."""
     try:
         import nodes
         taken = set(nodes.NODE_CLASS_MAPPINGS)

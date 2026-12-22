@@ -1,18 +1,14 @@
-// [2026-11-27] Muse Save Video + Muse Save Image - their own package (Andy: "that should have been a standalone node"). The panel keeps the
-// Director 2.1 look (its own msv- styles, Standard grey). The ComfyUI widgets stay (they are what the workflow saves)
-// but are hidden; the panel edits them.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const PKG = "Muse-Save-Video";
-const KEYS = ["MuseSaveVideo", "MuseSaveVideoD21", "MuseSaveVideoH3S"];   // + the names it had inside the Director packages
+const KEYS = ["MuseSaveVideo", "MuseSaveVideoD21", "MuseSaveVideoH3S"];
 const P = "msv";
 const BROWSE = "/muse_save_video/browse";
 const VIEW = "/muse_save_video/view";
 const OPEN = "/muse_save_video/open";
 const FIELDS = ["folder", "name", "format", "quality", "save_workflow", "fps"];
 
-// All of the panel's styles (values copied from Director 2.1's panel, boxes, rows, switches and buttons), Standard grey.
 const BG = "#12151c", AC = "#e0457b", AC2 = "#2dd4bf";
 const CSS = `
 .msv-root{--msv-border:rgb(from ${BG} calc(r + 37) calc(g + 37) calc(b + 37));display:flex;flex-direction:column;box-sizing:border-box;width:100%;
@@ -88,7 +84,7 @@ function stopKeys(input) {
   return input;
 }
 
-function hideWidget(widget) {   // the Director 2.1 way (muse_d21_seed_hunt_studio.js)
+function hideWidget(widget) {
   if (!widget) return;
   widget.hidden = true;
   widget.options ??= {};
@@ -154,7 +150,6 @@ function buildPanel(node) {
   const set = (name, value) => { const x = w[name]; if (!x) return; x.value = value; x.callback?.(value); node.setDirtyCanvas(true, true); };
   const root = el("div", `${P}-root msv-panel`);
 
-  // header: the Director's brand block
   const header = el("div", `${P}-app-header`);
   const brand = el("div", `${P}-brand`);
   const mark = el("div", `${P}-brand-mark`);
@@ -166,7 +161,6 @@ function buildPanel(node) {
   const state = el("div", `${P}-header-status`, "Ready");
   header.append(brand, state);
 
-  // 1 Where to save
   const where = box("streaming", 1, "Where to save");
   const folder = stopKeys(el("input", `${P}-box-number msv-field`)); folder.type = "text";
   folder.placeholder = "ComfyUI output › Muse Collective › Saved videos";
@@ -177,7 +171,6 @@ function buildPanel(node) {
   where.append(row("Folder", folder, choose), row("File name", name),
     el("div", "msv-hint", "Use {project} {kind} {take} {seed} {date} {time} {counter}. A name that's taken gets _002 - nothing is overwritten."));
 
-  // 2 Format
   const fmtBox = box("generation", 2, "Format");
   const format = stopKeys(el("select", `${P}-box-select msv-field`));
   for (const v of (w.format?.options?.values || [])) format.append(new Option(v, v));
@@ -196,7 +189,6 @@ function buildPanel(node) {
     row("Keep workflow", workflow, el("span", "msv-hint", "drag the video onto ComfyUI to reopen it")),
     row("Frame rate", fps, el("span", "msv-hint", "only for an image batch")));
 
-  // 3 Last save
   const last = box("reference", 3, "Last save");
   const status = el("div", "msv-status", "Nothing saved yet. Run the workflow: it saves when the video reaches this node.");
   const player = el("video"); player.controls = true; player.style.display = "none";
@@ -239,11 +231,9 @@ function buildPanel(node) {
   return { root, load, show, hide: () => FIELDS.forEach((n) => hideWidget(w[n])) };
 }
 
-// ================================================================ Muse Save Image  [2026-11-27]
-// Andy: "an image version as well that can maybe do similar things to Pixaroma's save image node". Same look and parts.
 const IMAGE_KEY = "MuseSaveImage";
 const IMAGE_FIELDS = ["folder", "name", "format", "quality", "save_workflow"];
-const SHOWN = 8;   // thumbnails on the node
+const SHOWN = 8;
 
 function brandHeader(title, sub) {
   const header = el("div", `${P}-app-header`);
@@ -263,7 +253,6 @@ function buildImagePanel(node) {
   const root = el("div", `${P}-root msv-panel`);
   const { header, state } = brandHeader("Muse Save Image", "Saves any picture or batch");
 
-  // 1 Where to save
   const where = box("streaming", 1, "Where to save");
   const folder = stopKeys(el("input", `${P}-box-number msv-field`)); folder.type = "text";
   folder.placeholder = "ComfyUI output › Muse Collective › Saved images";
@@ -275,7 +264,6 @@ function buildImagePanel(node) {
     el("div", "msv-hint", "Use {name} {seed} {date} {time} {width} {height} {batch} {counter}. {name} comes from the name_text "
       + "input (else \"Image\"). A name that's taken gets _002 - nothing is overwritten."));
 
-  // 2 Format
   const fmtBox = box("generation", 2, "Format");
   const format = stopKeys(el("select", `${P}-box-select msv-field`));
   for (const v of (w.format?.options?.values || ["PNG", "JPG", "WebP"])) format.append(new Option(v, v));
@@ -296,7 +284,6 @@ function buildImagePanel(node) {
   format.addEventListener("change", () => { set("format", format.value); refresh(); });
   fmtBox.append(row("Format", format), qualityRow, row("Keep workflow", workflow, wHint));
 
-  // 3 Last save
   const last = box("reference", 3, "Last save");
   const status = el("div", "msv-status", "Nothing saved yet. Run the workflow: it saves when the picture reaches this node.");
   const grid = el("div", "msv-thumbs"); grid.style.display = "none";
@@ -364,7 +351,6 @@ app.registerExtension({
       panel.hide();
       panel.load();
       const widget = this.addDOMWidget("muse_save_image_panel", "muse_save_image_panel", panel.root, { serialize: false, hideOnZoom: false });
-      // fixed heights per state (no measuring - avoids the DOM-widget resize loop)
       let tall = false;
       widget.computeSize = (width) => [width, tall ? 790 : 560];
       this._museSaveImg = panel;
@@ -399,7 +385,6 @@ app.registerExtension({
     }
   },
   async beforeRegisterNodeDef(nodeType, nodeData) {
-    // only this package's node (an older Director package with its own copy keeps its own panel)
     if (!KEYS.includes(nodeData.name) || !String(nodeData.python_module || "").includes(PKG)) return;
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
@@ -409,7 +394,6 @@ app.registerExtension({
       panel.hide();
       panel.load();
       const widget = this.addDOMWidget("muse_save_video_panel", "muse_save_video_panel", panel.root, { serialize: false, hideOnZoom: false });
-      // [2026-11-26] fixed heights per state (no measuring - avoids the DOM-widget resize loop)
       let tall = false;
       widget.computeSize = (width) => [width, tall ? 870 : 625];
       this._museSave = panel;
